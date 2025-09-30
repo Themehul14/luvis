@@ -1,0 +1,35 @@
+{
+  "name": "lovis",
+  "version": "1.0.0",
+  "description": "LUVIS - Web3 Dating App",
+  "main": "index.js",
+  "scripts": {
+    "install:sui": "npm install -g @mysten/sui.js",
+    "setup:contracts": "cd contracts && sui move build",
+    "setup:mobile": "cd mobile && npm install",
+    "setup:backend": "cd backend && npm install",
+    "dev:contracts": "cd contracts && sui move test",
+    "dev:mobile": "cd mobile && npm start",
+    "dev:backend": "cd backend && npm run dev",
+    "deploy:testnet": "cd contracts && sui client publish --gas-budget 100000000",
+    "test": "npm run dev:contracts && npm run test:mobile && npm run test:backend"
+  },
+  "keywords": [
+    "web3",
+    "dating",
+    "sui",
+    "blockchain",
+    "nft",
+    "privacy"
+  ],
+  "author": "LUVIS Team",
+  "license": "MIT",
+  "workspaces": [
+    "mobile",
+    "backend"
+  ],
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0"
+  }
+}
