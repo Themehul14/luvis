@@ -1,6 +1,9 @@
 // Mock Sui SDK for now - replace with actual imports when available
 interface SuiClient {
   getChainIdentifier(): Promise<string>;
+  signAndExecuteTransactionBlock(options: any): Promise<any>;
+  devInspectTransactionBlock(options: any): Promise<any>;
+  getOwnedObjects(options: any): Promise<any>;
 }
 
 const getFullnodeUrl = (network: string) => `https://fullnode.${network}.sui.io:443`;
@@ -9,6 +12,15 @@ const SuiClient = class {
   constructor(options: { url: string }) {}
   async getChainIdentifier() {
     return 'mock-chain-id';
+  }
+  async signAndExecuteTransactionBlock(options: any) {
+    return { digest: 'mock-digest', objectChanges: [] };
+  }
+  async devInspectTransactionBlock(options: any) {
+    return { results: [] };
+  }
+  async getOwnedObjects(options: any) {
+    return { data: [] };
   }
 };
 import { logger } from '../utils/logger';

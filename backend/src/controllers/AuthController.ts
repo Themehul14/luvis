@@ -3,6 +3,9 @@ import { logger } from '../utils/logger';
 import { createError } from '../middleware/errorHandler';
 import { SuiService } from '../services/SuiService';
 import { SupabaseService } from '../services/SupabaseService';
+import type { Database } from '../config/supabase';
+
+type SupabaseUser = Database['public']['Tables']['users']['Row'];
 
 export class AuthController {
   private suiService: SuiService;
@@ -29,8 +32,8 @@ export class AuthController {
       const suiAddress = await this.suiService.deriveAddressFromZkLogin(idToken, provider);
 
       // Check if user exists in Supabase
-      let user = await this.supabaseService.getUserByAddress(suiAddress);
-      
+      let user: SupabaseUser | null = await this.supabaseService.getUserByAddress(suiAddress);
+
       if (!user) {
         // Create new user
         user = await this.supabaseService.createUser({
@@ -45,6 +48,10 @@ export class AuthController {
         await this.supabaseService.updateUser(user.id, {
           last_login: new Date().toISOString(),
         });
+      }
+
+      if (!user) {
+        throw createError('Unable to resolve user information', 500);
       }
 
       // Create Supabase session (in a real implementation, you'd handle this properly)
@@ -87,10 +94,11 @@ export class AuthController {
       }
 
       // Sign up with Supabase Auth
-      const { user: authUser, error: authError } = await this.supabaseService.signUpWithEmail(email, password);
-      
-      if (authError) {
-        throw createError(authError.message, 400);
+      const authData = await this.supabaseService.signUpWithEmail(email, password);
+      const authUser = authData.user;
+
+      if (!authUser) {
+        throw createError('Unable to create authentication user', 400);
       }
 
       // Generate Sui keypair for new user
@@ -129,11 +137,7 @@ export class AuthController {
       const { email, password } = req.body;
 
       // Sign in with Supabase Auth
-      const { data: authData, error: authError } = await this.supabaseService.signInWithEmail(email, password);
-      
-      if (authError) {
-        throw createError('Invalid email or password', 401);
-      }
+      const authData = await this.supabaseService.signInWithEmail(email, password);
 
       // Get user from our users table
       const user = await this.supabaseService.getUserByAddress(email);
