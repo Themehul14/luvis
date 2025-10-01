@@ -40,3 +40,30 @@ lovis/
 ## Getting Started
 
 See individual README files in each directory for specific setup instructions.
+
+## Running the backend locally
+
+1. Copy the sample environment file so the server has the expected configuration keys:
+   ```bash
+   cp backend/env.example backend/.env
+   ```
+
+2. Install the backend dependencies:
+   ```bash
+   npm run setup:backend
+   # or
+   cd backend && npm install
+   ```
+
+3. Launch the development server:
+   ```bash
+   npm run dev:backend
+   # or
+   cd backend && npm run dev
+   ```
+
+4. Once the server boots you should see console output confirming it is running on <http://localhost:3000>. You can verify the process is healthy by hitting the health endpoint from another terminal:
+   ```bash
+   curl http://localhost:3000/health
+   ```
+   The command returns a small JSON payload such as `{"status":"healthy"...}` when the API is ready.

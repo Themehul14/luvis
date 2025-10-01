@@ -4,60 +4,86 @@ import { logger } from '../utils/logger';
 type Tables = Database['public']['Tables'];
 
 export class SupabaseService {
-  private supabase = getSupabaseClient();
+  private supabase: ReturnType<typeof getSupabaseClient> | null;
+
+  constructor() {
+    this.supabase = null;
+  }
+
+  private ensureClient() {
+    if (!this.supabase) {
+      this.supabase = getSupabaseClient();
+    }
+    return this.supabase;
+  }
 
   // User Management
-  async createUser(userData: Tables['users']['Insert']) {
+  async createUser(userData: Tables['users']['Insert']): Promise<Tables['users']['Row']> {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('users')
         .insert(userData)
         .select()
         .single();
 
       if (error) throw error;
-      return data;
+      if (!data) {
+        throw new Error('Failed to create user');
+      }
+      return data as Tables['users']['Row'];
     } catch (error) {
       logger.error('Error creating user:', error);
       throw error;
     }
   }
 
-  async getUserById(id: string) {
+  async getUserById(id: string): Promise<Tables['users']['Row'] | null> {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('users')
         .select('*')
         .eq('id', id)
         .single();
 
-      if (error) throw error;
-      return data;
+      if (error) {
+        const { code } = error as { code?: string };
+        if (code && code !== 'PGRST116') {
+          throw error;
+        }
+        return null;
+      }
+      return data as Tables['users']['Row'] | null;
     } catch (error) {
       logger.error('Error getting user by ID:', error);
       throw error;
     }
   }
 
-  async getUserByAddress(address: string) {
+  async getUserByAddress(address: string): Promise<Tables['users']['Row'] | null> {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('users')
         .select('*')
         .eq('address', address)
         .single();
 
-      if (error) throw error;
-      return data;
+      if (error) {
+        const { code } = error as { code?: string };
+        if (code && code !== 'PGRST116') {
+          throw error;
+        }
+        return null;
+      }
+      return data as Tables['users']['Row'] | null;
     } catch (error) {
       logger.error('Error getting user by address:', error);
       throw error;
     }
   }
 
-  async updateUser(id: string, updates: Tables['users']['Update']) {
+  async updateUser(id: string, updates: Tables['users']['Update']): Promise<Tables['users']['Row']> {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('users')
         .update({ ...updates, updated_at: new Date().toISOString() })
         .eq('id', id)
@@ -65,7 +91,10 @@ export class SupabaseService {
         .single();
 
       if (error) throw error;
-      return data;
+      if (!data) {
+        throw new Error('Failed to update user');
+      }
+      return data as Tables['users']['Row'];
     } catch (error) {
       logger.error('Error updating user:', error);
       throw error;
@@ -73,57 +102,72 @@ export class SupabaseService {
   }
 
   // Profile Management
-  async createProfile(profileData: Tables['profiles']['Insert']) {
+  async createProfile(profileData: Tables['profiles']['Insert']): Promise<Tables['profiles']['Row']> {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('profiles')
         .insert(profileData)
         .select()
         .single();
 
       if (error) throw error;
-      return data;
+      if (!data) {
+        throw new Error('Failed to create profile');
+      }
+      return data as Tables['profiles']['Row'];
     } catch (error) {
       logger.error('Error creating profile:', error);
       throw error;
     }
   }
 
-  async getProfileById(id: string) {
+  async getProfileById(id: string): Promise<Tables['profiles']['Row'] | null> {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('profiles')
         .select('*')
         .eq('id', id)
         .single();
 
-      if (error) throw error;
-      return data;
+      if (error) {
+        const { code } = error as { code?: string };
+        if (code && code !== 'PGRST116') {
+          throw error;
+        }
+        return null;
+      }
+      return data as Tables['profiles']['Row'] | null;
     } catch (error) {
       logger.error('Error getting profile by ID:', error);
       throw error;
     }
   }
 
-  async getProfileByUserId(userId: string) {
+  async getProfileByUserId(userId: string): Promise<Tables['profiles']['Row'] | null> {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('profiles')
         .select('*')
         .eq('user_id', userId)
         .single();
 
-      if (error) throw error;
-      return data;
+      if (error) {
+        const { code } = error as { code?: string };
+        if (code && code !== 'PGRST116') {
+          throw error;
+        }
+        return null;
+      }
+      return data as Tables['profiles']['Row'] | null;
     } catch (error) {
       logger.error('Error getting profile by user ID:', error);
       throw error;
     }
   }
 
-  async updateProfile(id: string, updates: Tables['profiles']['Update']) {
+  async updateProfile(id: string, updates: Tables['profiles']['Update']): Promise<Tables['profiles']['Row']> {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('profiles')
         .update({ ...updates, updated_at: new Date().toISOString() })
         .eq('id', id)
@@ -131,7 +175,10 @@ export class SupabaseService {
         .single();
 
       if (error) throw error;
-      return data;
+      if (!data) {
+        throw new Error('Failed to update profile');
+      }
+      return data as Tables['profiles']['Row'];
     } catch (error) {
       logger.error('Error updating profile:', error);
       throw error;
@@ -140,7 +187,7 @@ export class SupabaseService {
 
   async getAllProfiles(limit: number = 50, offset: number = 0) {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('profiles')
         .select('*')
         .eq('is_active', true)
@@ -156,16 +203,19 @@ export class SupabaseService {
   }
 
   // Match Management
-  async createMatch(matchData: Tables['matches']['Insert']) {
+  async createMatch(matchData: Tables['matches']['Insert']): Promise<Tables['matches']['Row']> {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('matches')
         .insert(matchData)
         .select()
         .single();
 
       if (error) throw error;
-      return data;
+      if (!data) {
+        throw new Error('Failed to create match');
+      }
+      return data as Tables['matches']['Row'];
     } catch (error) {
       logger.error('Error creating match:', error);
       throw error;
@@ -174,7 +224,7 @@ export class SupabaseService {
 
   async getMatchesByUserId(userId: string) {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('matches')
         .select('*')
         .or(`user1_id.eq.${userId},user2_id.eq.${userId}`)
@@ -189,17 +239,27 @@ export class SupabaseService {
     }
   }
 
-  async updateMatchStatus(id: string, status: Tables['matches']['Update']['status']) {
+  async updateMatchStatus(id: string, status: Tables['matches']['Update']['status']): Promise<Tables['matches']['Row']> {
     try {
-      const { data, error } = await this.supabase
+      const updateData: Tables['matches']['Update'] = {
+        updated_at: new Date().toISOString(),
+      };
+      if (status) {
+        updateData.status = status;
+      }
+
+      const { data, error } = await this.ensureClient()
         .from('matches')
-        .update({ status, updated_at: new Date().toISOString() })
+        .update(updateData)
         .eq('id', id)
         .select()
         .single();
 
       if (error) throw error;
-      return data;
+      if (!data) {
+        throw new Error('Failed to update match');
+      }
+      return data as Tables['matches']['Row'];
     } catch (error) {
       logger.error('Error updating match status:', error);
       throw error;
@@ -207,16 +267,19 @@ export class SupabaseService {
   }
 
   // Like Management
-  async createLike(likeData: Tables['likes']['Insert']) {
+  async createLike(likeData: Tables['likes']['Insert']): Promise<Tables['likes']['Row']> {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('likes')
         .insert(likeData)
         .select()
         .single();
 
       if (error) throw error;
-      return data;
+      if (!data) {
+        throw new Error('Failed to create like');
+      }
+      return data as Tables['likes']['Row'];
     } catch (error) {
       logger.error('Error creating like:', error);
       throw error;
@@ -225,7 +288,7 @@ export class SupabaseService {
 
   async checkMutualLike(likerId: string, likedId: string) {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('likes')
         .select('*')
         .eq('liker_id', likedId)
@@ -241,16 +304,19 @@ export class SupabaseService {
   }
 
   // Message Management
-  async createMessage(messageData: Tables['messages']['Insert']) {
+  async createMessage(messageData: Tables['messages']['Insert']): Promise<Tables['messages']['Row']> {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('messages')
         .insert(messageData)
         .select()
         .single();
 
       if (error) throw error;
-      return data;
+      if (!data) {
+        throw new Error('Failed to create message');
+      }
+      return data as Tables['messages']['Row'];
     } catch (error) {
       logger.error('Error creating message:', error);
       throw error;
@@ -259,7 +325,7 @@ export class SupabaseService {
 
   async getMessagesByMatchId(matchId: string, limit: number = 50, offset: number = 0) {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('messages')
         .select('*')
         .eq('match_id', matchId)
@@ -276,7 +342,7 @@ export class SupabaseService {
 
   async markMessagesAsRead(matchId: string, userId: string) {
     try {
-      const { data, error } = await this.supabase
+      const { data, error } = await this.ensureClient()
         .from('messages')
         .update({ is_read: true })
         .eq('match_id', matchId)
@@ -294,7 +360,7 @@ export class SupabaseService {
   // Authentication
   async signUpWithEmail(email: string, password: string) {
     try {
-      const { data, error } = await this.supabase.auth.signUp({
+      const { data, error } = await this.ensureClient().auth.signUp({
         email,
         password,
       });
@@ -309,7 +375,7 @@ export class SupabaseService {
 
   async signInWithEmail(email: string, password: string) {
     try {
-      const { data, error } = await this.supabase.auth.signInWithPassword({
+      const { data, error } = await this.ensureClient().auth.signInWithPassword({
         email,
         password,
       });
@@ -324,7 +390,7 @@ export class SupabaseService {
 
   async signInWithGoogle() {
     try {
-      const { data, error } = await this.supabase.auth.signInWithOAuth({
+      const { data, error } = await this.ensureClient().auth.signInWithOAuth({
         provider: 'google',
       });
 
@@ -338,7 +404,7 @@ export class SupabaseService {
 
   async signOut() {
     try {
-      const { error } = await this.supabase.auth.signOut();
+      const { error } = await this.ensureClient().auth.signOut();
       if (error) throw error;
     } catch (error) {
       logger.error('Error signing out:', error);
@@ -348,7 +414,7 @@ export class SupabaseService {
 
   // Real-time subscriptions
   subscribeToMessages(matchId: string, callback: (payload: any) => void) {
-    return this.supabase
+    return this.ensureClient()
       .channel(`messages:${matchId}`)
       .on(
         'postgres_changes',
@@ -364,7 +430,7 @@ export class SupabaseService {
   }
 
   subscribeToMatches(userId: string, callback: (payload: any) => void) {
-    return this.supabase
+    return this.ensureClient()
       .channel(`matches:${userId}`)
       .on(
         'postgres_changes',
@@ -392,7 +458,7 @@ export class SupabaseService {
   // Utility methods
   async getCurrentUser() {
     try {
-      const { data: { user }, error } = await this.supabase.auth.getUser();
+      const { data: { user }, error } = await this.ensureClient().auth.getUser();
       if (error) throw error;
       return user;
     } catch (error) {
@@ -402,6 +468,6 @@ export class SupabaseService {
   }
 
   getClient() {
-    return this.supabase;
+    return this.ensureClient();
   }
 }

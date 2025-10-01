@@ -11,24 +11,33 @@ export const connectRedis = async (): Promise<void> => {
       url: redisUrl,
     });
 
-    redisClient.on('error', (error) => {
-      logger.error('Redis Client Error:', error);
-    });
+    try {
+      await redisClient.connect();
+      logger.info('Connected to Redis successfully');
 
-    redisClient.on('connect', () => {
-      logger.info('Redis Client Connected');
-    });
+      redisClient.on('error', (error) => {
+        logger.error('Redis Client Error:', error);
+      });
 
-    redisClient.on('ready', () => {
-      logger.info('Redis Client Ready');
-    });
+      redisClient.on('connect', () => {
+        logger.info('Redis Client Connected');
+      });
 
-    redisClient.on('end', () => {
-      logger.info('Redis Client Disconnected');
-    });
+      redisClient.on('ready', () => {
+        logger.info('Redis Client Ready');
+      });
 
-    await redisClient.connect();
-    logger.info('Connected to Redis successfully');
+      redisClient.on('end', () => {
+        logger.info('Redis Client Disconnected');
+      });
+    } catch (connectionError) {
+      logger.warn('Redis connection unavailable, continuing without Redis:', connectionError);
+      if (redisClient) {
+        redisClient.removeAllListeners();
+      }
+      redisClient = null;
+      return;
+    }
   } catch (error) {
     logger.error('Redis connection error:', error);
     throw error;

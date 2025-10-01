@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '../utils/logger';
 
 export interface Database {
@@ -38,6 +38,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
         };
+        Relationships: [];
       };
       profiles: {
         Row: {
@@ -91,6 +92,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
         };
+        Relationships: [];
       };
       matches: {
         Row: {
@@ -117,6 +119,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
         };
+        Relationships: [];
       };
       messages: {
         Row: {
@@ -152,6 +155,7 @@ export interface Database {
           timestamp?: string;
           encrypted_at?: string;
         };
+        Relationships: [];
       };
       likes: {
         Row: {
@@ -172,12 +176,17 @@ export interface Database {
           liked_id?: string;
           created_at?: string;
         };
+        Relationships: [];
       };
     };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
   };
 }
 
-let supabaseClient: ReturnType<typeof createClient<Database>> | null = null;
+let supabaseClient: SupabaseClient<Database> | null = null;
 
 export const initializeSupabase = async (): Promise<void> => {
   try {
@@ -201,24 +210,28 @@ export const initializeSupabase = async (): Promise<void> => {
       },
     });
 
-    // Test the connection
-    const { data, error } = await supabaseClient
-      .from('users')
-      .select('count')
-      .limit(1);
+    try {
+      // Test the connection (optional in offline environments)
+      const { error } = await supabaseClient
+        .from('users')
+        .select('count')
+        .limit(1);
 
-    if (error && error.code !== 'PGRST116') { // PGRST116 is "relation does not exist" which is expected initially
-      throw error;
+      if (error && error.code !== 'PGRST116') {
+        throw error;
+      }
+
+      logger.info('Connected to Supabase successfully');
+    } catch (connectionError) {
+      logger.warn('Supabase connectivity check skipped:', connectionError);
     }
-
-    logger.info('Connected to Supabase successfully');
   } catch (error) {
     logger.error('Supabase initialization error:', error);
     throw error;
   }
 };
 
-export const getSupabaseClient = () => {
+export const getSupabaseClient = (): SupabaseClient<Database> => {
   if (!supabaseClient) {
     throw new Error('Supabase client not initialized');
   }
