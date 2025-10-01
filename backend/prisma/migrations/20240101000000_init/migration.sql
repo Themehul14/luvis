@@ -1,0 +1,1 @@
+-- Placeholder migration for initial schema. Run `pnpm db:migrate` to apply against your Supabase Postgres instance.

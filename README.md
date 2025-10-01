@@ -1,42 +1,81 @@
-# LUVIS - Web3 Dating App
+# LUVIS – zkLogin dating MVP
 
-LUVIS (L-O-V-I-S) is a next-generation Web3 dating application that leverages blockchain technology to enhance user trust, ownership of data, and privacy.
+LUVIS combines Google-based zkLogin, Sui profile NFTs, Walrus storage, and encrypted chat into a Tinder-style demo that runs entirely on your laptop. This repository contains:
 
-## Features
+- `backend/` — Express API with Supabase/in-memory adapters, sponsored Sui helpers, Walrus uploads, and Socket.IO chat broadcasting.
+- `contracts/` — Move package that mints and updates soulbound profile NFTs on Sui testnet.
+- `web/` — Vite React preview that walks through zkLogin, profile minting, swipe interactions, and chat.
 
-- **Zero-Knowledge Login**: Seamless onboarding with Google OAuth via Sui's zkLogin
-- **NFT-Based Profiles**: Each user profile is a verifiable NFT on Sui blockchain
-- **Decentralized Storage**: Profile photos and content stored via Walrus Protocol
-- **Privacy-First Messaging**: End-to-end encrypted chat using Seal protocol
-- **Cross-Platform**: Mobile app for iOS and Android
+## Quickstart
 
-## Technology Stack
-
-- **Blockchain**: Sui Network with Move smart contracts
-- **Storage**: Walrus Protocol for decentralized file storage
-- **Privacy**: Seal Protocol for secret management and encryption
-- **Frontend**: React Native for cross-platform mobile development
-- **Authentication**: Sui zkLogin + Google OAuth integration
-
-## Project Structure
-
-```
-lovis/
-├── contracts/          # Move smart contracts
-├── mobile/            # React Native mobile app
-├── backend/           # Node.js backend services
-├── docs/              # Documentation
-└── scripts/           # Deployment and utility scripts
+```bash
+pnpm install
+cp backend/env.example backend/.env
+cp web/.env.example web/.env
+pnpm --filter backend dev
+# in another terminal
+pnpm --filter web dev
 ```
 
-## Development Setup
+The backend boots on <http://localhost:3000>. The web preview runs on <http://localhost:5173> and will prompt you to authenticate with Google (offline base64 tokens also work for local testing).
 
-1. Install Sui CLI
-2. Install Node.js and React Native CLI
-3. Set up development environment
-4. Deploy contracts to Sui testnet
-5. Configure environment variables
+## Backend
 
-## Getting Started
+- Copy `backend/env.example` and populate:
+  - `JWT_SECRET`
+  - `SUPABASE_URL`/`SUPABASE_ANON_KEY` (optional – falls back to in-memory storage)
+  - `SUI_RPC`, `SUI_PROFILE_PACKAGE_ID`, `SPONSOR_PRIVATE_KEY` for real sponsored transactions
+  - `WALRUS_ENDPOINT` if you have a live Walrus node (otherwise files are stored under `.walrus-storage/`).
+- Use `pnpm --filter backend dev` to run with hot reload.
+- `pnpm --filter backend vitest` runs the unit suite.
+- `pnpm e2e` runs the end-to-end API flow (google verify → zkLogin → profile → like/match → chat).
+- `backend/scripts/run.sh` ensures migrations run and warns when falling back to mocks.
 
-See individual README files in each directory for specific setup instructions.
+### Health endpoint
+
+```
+curl http://localhost:3000/health
+{
+  "ok": true,
+  "db": false,
+  "supabase": false,
+  "sui": true,
+  "timestamp": "..."
+}
+```
+
+## Contracts
+
+The Move package lives in `contracts/`.
+
+```bash
+pnpm build:contracts
+sui move build            # equivalent raw CLI
+sui client publish --gas-budget 100000000
+```
+
+After publishing, copy the `packageId` into `SUI_PROFILE_PACKAGE_ID` for the backend (and optionally the web client).
+
+## Web preview
+
+- Copy `web/.env.example` to `web/.env` and provide your Google OAuth client ID (`VITE_GOOGLE_CLIENT_ID`).
+- Start the client with `pnpm --filter web dev`.
+- The preview performs the full flow: Google login, profile creation (Walrus upload + Sui mint), swipe deck backed by the API, and encrypted chat via Socket.IO.
+
+## Database schema
+
+Prisma models for Supabase/Postgres live in `backend/prisma/schema.prisma`. Apply or inspect migrations with `pnpm db:migrate`.
+
+## Tests
+
+```
+pnpm --filter backend vitest                # unit tests
+pnpm e2e                                    # end-to-end API flow
+```
+
+The E2E suite uses offline Google tokens and Walrus fallbacks so it passes without external credentials. Populate the real environment variables to exercise Supabase, Walrus, and sponsored Sui transactions.
+
+## Further reading
+
+- [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) – full-stack execution roadmap.
+- [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) – snapshot of what’s working and what’s next.

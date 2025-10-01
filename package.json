@@ -7,10 +7,16 @@
     "install:sui": "npm install -g @mysten/sui.js",
     "setup:contracts": "cd contracts && sui move build",
     "setup:mobile": "cd mobile && npm install",
+    "setup:web": "cd web && npm install",
     "setup:backend": "cd backend && npm install",
     "dev:contracts": "cd contracts && sui move test",
     "dev:mobile": "cd mobile && npm start",
-    "dev:backend": "cd backend && npm run dev",
+    "dev:web": "pnpm --filter luvis-web dev",
+    "dev:backend": "pnpm --filter lovis-backend dev",
+    "build:contracts": "pnpm --filter luvis-contracts build",
+    "db:migrate": "pnpm --filter lovis-backend exec prisma migrate dev",
+    "seed": "pnpm --filter lovis-backend exec ts-node src/seed.ts",
+    "e2e": "pnpm --filter lovis-backend exec vitest run tests/e2e.spec.ts",
     "deploy:testnet": "cd contracts && sui client publish --gas-budget 100000000",
     "test": "npm run dev:contracts && npm run test:mobile && npm run test:backend"
   },
@@ -26,7 +32,8 @@
   "license": "MIT",
   "workspaces": [
     "mobile",
-    "backend"
+    "backend",
+    "web"
   ],
   "devDependencies": {
     "@types/node": "^20.0.0",

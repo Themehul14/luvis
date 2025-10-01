@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '../utils/logger';
 
 export interface Database {
@@ -38,6 +38,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
         };
+        Relationships: [];
       };
       profiles: {
         Row: {
@@ -91,6 +92,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
         };
+        Relationships: [];
       };
       matches: {
         Row: {
@@ -117,6 +119,7 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
         };
+        Relationships: [];
       };
       messages: {
         Row: {
@@ -152,6 +155,7 @@ export interface Database {
           timestamp?: string;
           encrypted_at?: string;
         };
+        Relationships: [];
       };
       likes: {
         Row: {
@@ -172,20 +176,29 @@ export interface Database {
           liked_id?: string;
           created_at?: string;
         };
+        Relationships: [];
       };
     };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
   };
 }
 
-let supabaseClient: ReturnType<typeof createClient<Database>> | null = null;
+let supabaseClient: SupabaseClient<Database> | null = null;
+let supabaseInitialized = false;
 
-export const initializeSupabase = async (): Promise<void> => {
+export const initializeSupabase = async (): Promise<boolean> => {
   try {
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_ANON_KEY;
 
     if (!supabaseUrl || !supabaseKey) {
-      throw new Error('Supabase URL and API key are required');
+      logger.warn('Supabase credentials missing. Falling back to in-memory data store.');
+      supabaseClient = null;
+      supabaseInitialized = false;
+      return false;
     }
 
     supabaseClient = createClient<Database>(supabaseUrl, supabaseKey, {
@@ -201,25 +214,37 @@ export const initializeSupabase = async (): Promise<void> => {
       },
     });
 
-    // Test the connection
-    const { data, error } = await supabaseClient
-      .from('users')
-      .select('count')
-      .limit(1);
+    try {
+      // Test the connection (optional in offline environments)
+      const { error } = await supabaseClient
+        .from('users')
+        .select('count')
+        .limit(1);
 
-    if (error && error.code !== 'PGRST116') { // PGRST116 is "relation does not exist" which is expected initially
-      throw error;
+      if (error && error.code !== 'PGRST116') {
+        throw error;
+      }
+
+      supabaseInitialized = true;
+      logger.info('Connected to Supabase successfully');
+      return true;
+    } catch (connectionError) {
+      logger.warn('Supabase connectivity check skipped:', connectionError);
+      supabaseInitialized = true;
+      return true;
     }
-
-    logger.info('Connected to Supabase successfully');
   } catch (error) {
-    logger.error('Supabase initialization error:', error);
-    throw error;
+    logger.error('Supabase initialization error. Continuing with in-memory data store:', error);
+    supabaseClient = null;
+    supabaseInitialized = false;
+    return false;
   }
 };
 
-export const getSupabaseClient = () => {
-  if (!supabaseClient) {
+export const isSupabaseInitialized = (): boolean => supabaseInitialized;
+
+export const getSupabaseClient = (): SupabaseClient<Database> => {
+  if (!supabaseClient || !supabaseInitialized) {
     throw new Error('Supabase client not initialized');
   }
   return supabaseClient;
@@ -230,6 +255,7 @@ export const disconnectSupabase = async (): Promise<void> => {
     if (supabaseClient) {
       await supabaseClient.auth.signOut();
       supabaseClient = null;
+      supabaseInitialized = false;
       logger.info('Disconnected from Supabase');
     }
   } catch (error) {

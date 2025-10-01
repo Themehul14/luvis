@@ -1,22 +1,11 @@
 import { Router } from 'express';
 import { ProfileController } from '../controllers/ProfileController';
+import { requireAuth } from '../middleware/requireAuth';
 
 const router = Router();
-const profileController = new ProfileController();
+const controller = new ProfileController();
 
-// Get user profile
-router.get('/', profileController.getProfile.bind(profileController));
-
-// Update profile
-router.put('/', profileController.updateProfile.bind(profileController));
-
-// Upload profile picture
-router.post('/picture', profileController.uploadProfilePicture.bind(profileController));
-
-// Get other user's profile
-router.get('/:profileId', profileController.getOtherProfile.bind(profileController));
-
-// Verify profile
-router.post('/:profileId/verify', profileController.verifyProfile.bind(profileController));
+router.post('/', requireAuth, controller.upsert.bind(controller));
+router.get('/me', requireAuth, controller.me.bind(controller));
 
 export default router;

@@ -1,0 +1,108 @@
+datasource db {
+  provider = env("PRISMA_DATABASE_PROVIDER", "postgresql")
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id         String   @id @default(uuid())
+  address    String   @unique
+  email      String?  @unique
+  provider   String
+  profile    Profile?
+  is_active  Boolean  @default(true)
+  last_login DateTime @default(now())
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  likesSent  Like[]   @relation("likes_from")
+  likesRecv  Like[]   @relation("likes_to")
+  matchesA   Match[]  @relation("matches_a")
+  matchesB   Match[]  @relation("matches_b")
+  messages   Message[]
+  sessions   Session[]
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  jwt       String   @unique
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+}
+
+model Profile {
+  id             String   @id @default(uuid())
+  user           User     @relation(fields: [userId], references: [id])
+  userId         String   @unique
+  displayName    String
+  bio            String
+  gender         String
+  age            Int
+  location       String?
+  interests      String[]
+  imageCids      String[]
+  onChainId      String?
+  suiAddress     String
+  walrusBundleId String?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model Like {
+  id        String   @id @default(uuid())
+  from      User     @relation("likes_from", fields: [fromId], references: [id])
+  fromId    String
+  to        User     @relation("likes_to", fields: [toId], references: [id])
+  toId      String
+  createdAt DateTime @default(now())
+  match     Match?
+}
+
+model Match {
+  id         String    @id @default(uuid())
+  profileA   User      @relation("matches_a", fields: [profileAId], references: [id])
+  profileAId String
+  profileB   User      @relation("matches_b", fields: [profileBId], references: [id])
+  profileBId String
+  createdAt  DateTime  @default(now())
+  active     Boolean   @default(true)
+  lastMessage Message?
+  key        ChatKey?
+  messages   Message[]
+}
+
+model ChatKey {
+  id        String  @id @default(uuid())
+  match     Match   @relation(fields: [matchId], references: [id])
+  matchId   String  @unique
+  sealedKey String
+  createdAt DateTime @default(now())
+}
+
+model Message {
+  id         String   @id @default(uuid())
+  match      Match    @relation(fields: [matchId], references: [id])
+  matchId    String
+  sender     User     @relation(fields: [senderId], references: [id])
+  senderId   String
+  cid        String
+  nonce      String
+  createdAt  DateTime @default(now())
+  plaintext  String?
+}
+
+model Report {
+  id        String   @id @default(uuid())
+  reporter  User     @relation("reporter", fields: [reporterId], references: [id])
+  reporterId String
+  reported  User     @relation("reported", fields: [reportedId], references: [id])
+  reportedId String
+  reason    String
+  notes     String?
+  createdAt DateTime @default(now())
+}
