@@ -68,14 +68,21 @@ export interface ProfileNFTData {
 }
 
 export class SuiService {
-  private client: SuiClient;
+  private client: SuiClient | null;
   private packageId: string;
   private profileModule: string;
 
   constructor() {
-    this.client = getSuiClient();
+    this.client = null;
     this.packageId = getPackageId();
     this.profileModule = getProfileModule();
+  }
+
+  private getClient(): SuiClient {
+    if (!this.client) {
+      this.client = getSuiClient();
+    }
+    return this.client;
   }
 
   /**
@@ -135,7 +142,7 @@ export class SuiService {
       txb.setGasBudget(MIST_PER_SUI);
 
       // Execute transaction
-      const result = await this.client.signAndExecuteTransactionBlock({
+      const result = await this.getClient().signAndExecuteTransactionBlock({
         transactionBlock: txb,
         options: {
           showEffects: true,
@@ -145,7 +152,7 @@ export class SuiService {
 
       // Extract profile NFT ID from the result
       const profileObject = result.objectChanges?.find(
-        (change) => change.type === 'created' && change.objectType.includes('LovisProfile')
+        (change: any) => change.type === 'created' && change.objectType.includes('LovisProfile')
       );
 
       if (!profileObject || profileObject.type !== 'created') {
@@ -185,7 +192,7 @@ export class SuiService {
 
       txb.setGasBudget(MIST_PER_SUI);
 
-      const result = await this.client.signAndExecuteTransactionBlock({
+      const result = await this.getClient().signAndExecuteTransactionBlock({
         transactionBlock: txb,
         options: {
           showEffects: true,
@@ -214,7 +221,7 @@ export class SuiService {
 
       txb.setGasBudget(MIST_PER_SUI);
 
-      const result = await this.client.signAndExecuteTransactionBlock({
+      const result = await this.getClient().signAndExecuteTransactionBlock({
         transactionBlock: txb,
         options: {
           showEffects: true,
@@ -241,7 +248,7 @@ export class SuiService {
         arguments: [txb.object(profileId)],
       });
 
-      const result = await this.client.devInspectTransactionBlock({
+      const result = await this.getClient().devInspectTransactionBlock({
         transactionBlock: txb,
         sender: '0x0000000000000000000000000000000000000000000000000000000000000000',
       });
@@ -275,7 +282,7 @@ export class SuiService {
     try {
       // In a real implementation, this would use an indexer or GraphQL
       // For now, we'll return mock data
-      const objects = await this.client.getOwnedObjects({
+      const objects = await this.getClient().getOwnedObjects({
         owner: '0x0000000000000000000000000000000000000000000000000000000000000000',
         filter: {
           StructType: `${this.packageId}::${this.profileModule}::LovisProfile`,
@@ -287,7 +294,7 @@ export class SuiService {
 
       return objects.data
         .slice(0, limit)
-        .map((obj) => obj.data?.objectId || '')
+        .map((obj: any) => obj.data?.objectId || '')
         .filter(Boolean);
     } catch (error) {
       logger.error('Get all profiles error:', error);
@@ -300,7 +307,7 @@ export class SuiService {
    */
   public async checkProfileExists(address: string): Promise<boolean> {
     try {
-      const objects = await this.client.getOwnedObjects({
+      const objects = await this.getClient().getOwnedObjects({
         owner: address,
         filter: {
           StructType: `${this.packageId}::${this.profileModule}::LovisProfile`,

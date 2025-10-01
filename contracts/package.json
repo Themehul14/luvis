@@ -1,0 +1,7 @@
+{
+  "name": "luvis-contracts",
+  "private": true,
+  "scripts": {
+    "build": "sui move build"
+  }
+}

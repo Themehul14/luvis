@@ -1,79 +1,99 @@
-import { Request, Response, NextFunction } from 'express';
-import { logger } from '../utils/logger';
+import { NextFunction, Response } from 'express';
+import { AuthenticatedRequest } from '../middleware/requireAuth';
 import { createError } from '../middleware/errorHandler';
+import { getPersistenceAdapter } from '../services/persistence';
+import { ChatCryptoService } from '../services/ChatCryptoService';
+import { WalrusService } from '../services/WalrusService';
+
+const persistence = getPersistenceAdapter();
+const cryptoService = new ChatCryptoService();
+const walrus = new WalrusService();
 
 export class ChatController {
-  public getMessages = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  async threads(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      const { matchId } = req.params;
-      const userId = (req as any).user.id;
-      
-      // Implementation for getting chat messages
-      res.json({
-        success: true,
-        data: {
-          message: 'Get messages endpoint - to be implemented',
-          matchId,
-          userId,
-        },
-      });
+      if (!req.auth) {
+        throw createError('Unauthorized', 401);
+      }
+      const matches = await persistence.listMatches(req.auth.userId);
+      res.json({ matches });
     } catch (error) {
       next(error);
     }
-  };
+  }
 
-  public sendMessage = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  async history(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      const { matchId } = req.params;
-      const userId = (req as any).user.id;
-      
-      // Implementation for sending a message
-      res.json({
-        success: true,
-        data: {
-          message: 'Send message endpoint - to be implemented',
-          matchId,
-          userId,
-        },
-      });
+      if (!req.auth) {
+        throw createError('Unauthorized', 401);
+      }
+      const matchId = req.query.match_id as string;
+      if (!matchId) {
+        throw createError('match_id is required', 400);
+      }
+      const match = await persistence.getMatch(matchId);
+      if (!match) {
+        throw createError('Match not found', 404);
+      }
+      const messages = await persistence.listMessages(matchId);
+      res.json({ messages });
     } catch (error) {
       next(error);
     }
-  };
+  }
 
-  public markAsRead = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  async send(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      const { matchId } = req.params;
-      const userId = (req as any).user.id;
-      
-      // Implementation for marking messages as read
-      res.json({
-        success: true,
-        data: {
-          message: 'Mark as read endpoint - to be implemented',
-          matchId,
-          userId,
-        },
-      });
-    } catch (error) {
-      next(error);
-    }
-  };
+      if (!req.auth) {
+        throw createError('Unauthorized', 401);
+      }
+      const { match_id: matchId, plaintext } = req.body;
+      if (!matchId || !plaintext) {
+        throw createError('match_id and plaintext are required', 400);
+      }
+      const match = await persistence.getMatch(matchId);
+      if (!match) {
+        throw createError('Match not found', 404);
+      }
+      if (match.userAId !== req.auth.userId && match.userBId !== req.auth.userId) {
+        throw createError('Forbidden', 403);
+      }
 
-  public getChatList = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const userId = (req as any).user.id;
-      
-      // Implementation for getting chat list
-      res.json({
-        success: true,
-        data: {
-          message: 'Get chat list endpoint - to be implemented',
-          userId,
-        },
+      const existingKey = await persistence.getChatKey(matchId);
+      let keyBuffer: Buffer;
+      if (!existingKey) {
+        keyBuffer = cryptoService.generateKey();
+        await persistence.getOrCreateChatKey(matchId, keyBuffer.toString('base64'));
+      } else {
+        keyBuffer = Buffer.from(existingKey.sealedKey, 'base64');
+      }
+
+      const { ciphertext, nonce } = cryptoService.encrypt(plaintext, keyBuffer);
+      const upload = await walrus.upload(ciphertext);
+
+      const message = await persistence.saveMessage({
+        matchId,
+        senderId: req.auth.userId,
+        cid: upload.cid,
+        nonce: nonce.toString('base64'),
+        plaintext,
+      });
+
+      const io = req.app.get('io');
+      if (io) {
+        const room = `match:${matchId}`;
+        io.to(room).emit('chat:new_message', {
+          matchId,
+          message,
+        });
+      }
+
+      res.status(201).json({
+        message,
+        upload,
       });
     } catch (error) {
       next(error);
     }
-  };
+  }
 }

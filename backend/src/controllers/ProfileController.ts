@@ -1,90 +1,90 @@
-import { Request, Response, NextFunction } from 'express';
-import { logger } from '../utils/logger';
+import { NextFunction, Response } from 'express';
+import { sponsorExecute } from '../lib/sui';
+import { WalrusService } from '../services/WalrusService';
+import { getPersistenceAdapter } from '../services/persistence';
+import { AuthenticatedRequest } from '../middleware/requireAuth';
 import { createError } from '../middleware/errorHandler';
+import { z } from 'zod';
+
+const persistence = getPersistenceAdapter();
+const walrus = new WalrusService();
+
+const profileSchema = z.object({
+  displayName: z.string().min(1),
+  bio: z.string().min(10),
+  gender: z.string(),
+  age: z.number().int().min(18).max(120),
+  location: z.string().optional(),
+  interests: z.array(z.string()).default([]),
+  images: z.array(z.string()).min(1).max(4),
+});
 
 export class ProfileController {
-  public getProfile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  async upsert(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      const userId = (req as any).user.id;
-      
-      // Implementation for getting user profile
-      res.json({
-        success: true,
-        data: {
-          message: 'Get profile endpoint - to be implemented',
-          userId,
-        },
-      });
-    } catch (error) {
-      next(error);
-    }
-  };
+      const auth = req.auth;
+      if (!auth) {
+        throw createError('Unauthorized', 401);
+      }
+      const parsed = profileSchema.parse(req.body);
+      const imageUploads = await Promise.all(
+        parsed.images.map(async (image) => {
+          const base64 = image.includes(',') ? image.split(',').pop() ?? '' : image;
+          const buffer = Buffer.from(base64, 'base64');
+          const uploaded = await walrus.upload(buffer);
+          return uploaded;
+        })
+      );
 
-  public updateProfile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const userId = (req as any).user.id;
-      
-      // Implementation for updating profile
-      res.json({
-        success: true,
-        data: {
-          message: 'Update profile endpoint - to be implemented',
-          userId,
-        },
-      });
-    } catch (error) {
-      next(error);
-    }
-  };
+      const transaction = await sponsorExecute('create', [auth.address, parsed.displayName]);
 
-  public uploadProfilePicture = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const userId = (req as any).user.id;
-      
-      // Implementation for uploading profile picture
-      res.json({
-        success: true,
-        data: {
-          message: 'Upload profile picture endpoint - to be implemented',
-          userId,
-        },
+      const profile = await persistence.createOrUpdateProfile(auth.userId, {
+        displayName: parsed.displayName,
+        bio: parsed.bio,
+        gender: parsed.gender,
+        age: parsed.age,
+        location: parsed.location ?? null,
+        interests: parsed.interests,
+        imageCids: imageUploads.map((upload) => upload.cid),
+        walrusBundleId: imageUploads[0]?.bundleId ?? null,
+        suiAddress: auth.address,
+        onChainId: transaction.digest,
+        active: true,
       });
-    } catch (error) {
-      next(error);
-    }
-  };
 
-  public getOtherProfile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const { profileId } = req.params;
-      
-      // Implementation for getting other user's profile
       res.json({
-        success: true,
-        data: {
-          message: 'Get other profile endpoint - to be implemented',
-          profileId,
+        profile: {
+          ...profile,
+          createdAt: profile.createdAt.toISOString(),
+          updatedAt: profile.updatedAt.toISOString(),
         },
+        transaction,
       });
     } catch (error) {
       next(error);
     }
-  };
+  }
 
-  public verifyProfile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  async me(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
-      const { profileId } = req.params;
-      
-      // Implementation for verifying profile
+      const auth = req.auth;
+      if (!auth) {
+        throw createError('Unauthorized', 401);
+      }
+      const profile = await persistence.getProfileByUserId(auth.userId);
+      if (!profile) {
+        res.status(404).json({ message: 'Profile not found' });
+        return;
+      }
       res.json({
-        success: true,
-        data: {
-          message: 'Verify profile endpoint - to be implemented',
-          profileId,
+        profile: {
+          ...profile,
+          createdAt: profile.createdAt.toISOString(),
+          updatedAt: profile.updatedAt.toISOString(),
         },
       });
     } catch (error) {
       next(error);
     }
-  };
+  }
 }
